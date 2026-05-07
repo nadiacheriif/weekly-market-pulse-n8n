@@ -1,0 +1,177 @@
+{
+  "name": "Weekly Market Pulse",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "63bbe137-b2ce-4f01-bbe1-bc2e4d482792",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.alternative.me/fng/?limit=1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "430ce862-f166-4062-a329-73e3f8fc8487",
+      "name": "Get Fear & Greed"
+    },
+    {
+      "parameters": {
+        "url": "https://api.frankfurter.app/latest?from=USD&to=EUR,GBP,JPY",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        240,
+        144
+      ],
+      "id": "ef5d6346-fd2a-4315-a5ee-2dc39777ef41",
+      "name": "Get FX Rates"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        512,
+        32
+      ],
+      "id": "3d33dc6a-35bd-40b7-927a-49fd50422a6f",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fg = $input.all()[0].json.data[0];\nconst fx = $input.all()[1].json.rates;\n\nconst score  = parseInt(fg.value);\nconst label  = fg.value_classification;\nconst date   = new Date().toLocaleDateString('en-GB', {\n  weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'\n});\n\nconst eur = parseFloat(fx.EUR).toFixed(4);\nconst gbp = parseFloat(fx.GBP).toFixed(4);\nconst jpy = parseFloat(fx.JPY).toFixed(2);\n\n// Score bar — 10 blocks proportional to score\nconst filled = Math.round(score / 10);\nconst bar = '🟩'.repeat(filled) + '⬜'.repeat(10 - filled);\n\n// Colour-coded sentiment emoji\nconst sentimentEmoji =\n  score >= 75 ? '🔴' :\n  score >= 60 ? '🟠' :\n  score >= 45 ? '🟡' :\n  score >= 30 ? '🟢' : '🔵';\n\n// Human-readable mood (5 levels)\nconst mood =\n  score >= 75 ? 'Markets are extremely greedy. Smart money usually takes profits here. Be cautious.' :\n  score >= 60 ? 'Greed is driving the market. Momentum is strong, but stay disciplined.' :\n  score >= 45 ? 'Balanced market. No strong signal — a calm week to review your strategy.' :\n  score >= 30 ? 'Fear is dominating. Assets may be undervalued. Historically a better time to buy.' :\n                'Extreme fear. Deeply negative sentiment. Often the best long-term entry point — but always DYOR.';\n\n// Actionable weekly tip\nconst tip =\n  score >= 60 ? '💡 Review open positions and reduce risk if heavily exposed.' :\n  score <= 40 ? '💡 Watch for quality assets trading below their usual range.' :\n                '💡 No strong signal. Good week to plan without emotional pressure.';\n\nconst msg =\n`🌍 Weekly Market Pulse\n${date}\n━━━━━━━━━━━━━━━━━━━\n\n💱 FX RATES — vs USD\n\n🇪🇺 EUR  →  ${eur}\n🇬🇧 GBP  →  ${gbp}\n🇯🇵 JPY  →  ${jpy}\n\n━━━━━━━━━━━━━━━━━━━\n\n${sentimentEmoji} FEAR & GREED INDEX\n\nScore: ${score} / 100\nMood:  ${label}\n\n${bar}\nFear ←————————→ Greed\n\n${mood}\n\n${tip}\n\n━━━━━━━━━━━━━━━━━━━\n📅 Next update: Monday 8:00 AM`;\n\nreturn [{ json: { message: msg } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        32
+      ],
+      "id": "aaa6db5c-ed11-4473-a0e9-c2c477731fe9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "chatId": "7904648817",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        32
+      ],
+      "id": "bcd9f44f-c31f-4d37-b3b3-b1697f2f6d55",
+      "name": "Send a text message",
+      "webhookId": "5f2b9866-ca73-41b3-a07c-7ea9cf30e421",
+      "credentials": {
+        "telegramApi": {
+          "id": "HjKZXIUF5y2q22SP",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Fear & Greed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get FX Rates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Fear & Greed": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FX Rates": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a802795b-24a5-4093-a689-2bc8e4046848",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4be1b3ec7eca286b090af2f2f1fcac7ebd45ded0f2bce4ffd8c6f4a868b880a4"
+  },
+  "id": "tbQ5PPAdoIGhsfvt",
+  "tags": []
+}
